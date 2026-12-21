@@ -1,0 +1,64 @@
+# ScaleCart — Scalable E-commerce Platform (Backend)
+
+A fresher backend portfolio project: customers sign up, browse products, manage a cart, place orders and receive status updates; admins manage products and stock. Built phase by phase strictly from [docs/PRD.md](docs/PRD.md). AI assistance was used to build this project (see "AI assistance" below).
+
+## Phase status
+| Phase | Work | Status |
+|---|---|---|
+| 1 | Project setup, user service, JWT | In progress |
+| 2 | Products and search | Pending |
+| 3 | Cart and orders | Pending |
+| 4 | Inventory and mock payment | Pending |
+| 5 | Split into services, gateway | Pending |
+| 6 | Kafka, saga, outbox, notifications | Pending |
+| 7 | Docker Compose, Ansible, load test | Pending |
+| 8 | Optional AI assistant | Pending |
+
+## Versions (verified 22 Dec 2026 from start.spring.io)
+| Component | Version |
+|---|---|
+| Java | 21 (Eclipse Temurin 21.0.13.1) |
+| Spring Boot | 4.2.1.RELEASE |
+| Spring Cloud | 2026.0.1 |
+| Spring AI | 2.1.1 (Phase 8) |
+| Maven | 3.9.9 (wrapper included) |
+| PostgreSQL (runtime) | 18 (postgres:18-alpine) |
+| Apache Kafka | 4.2.0 (Phase 6/7) |
+| JJWT | 0.12.6 |
+| springdoc-openapi | 3.2.1 |
+
+## Run (Phase 1)
+Prerequisites: JDK 21, PostgreSQL 18 (or use the test profile for tests only).
+```bash
+export JWT_SECRET='change-me-at-least-32-characters-long'
+export DB_URL='jdbc:postgresql://localhost:5432/scalecart'
+export DB_USERNAME='scalecart' DB_PASSWORD='scalecart'
+./mvnw -pl app -am spring-boot:run
+```
+Tests (H2, no external services needed): `./mvnw verify`
+
+## API examples
+```bash
+curl -X POST localhost:8080/api/auth/signup -H 'Content-Type: application/json' -d '{"email":"a@example.com","password":"secret123","fullName":"Asha"}'
+curl -X POST localhost:8080/api/auth/login -H 'Content-Type: application/json' -d '{"email":"a@example.com","password":"secret123"}'
+curl localhost:8080/api/users/me -H 'Authorization: Bearer <token>'
+```
+
+## Architecture
+```mermaid
+flowchart LR
+  Client --> App[ScaleCart app - Phases 1-4 modular monolith]
+  App --> PG[(PostgreSQL)]
+```
+
+## Design decisions (Phase 1)
+- Passwords are BCrypt-hashed; JWT (HS256) secret comes only from `JWT_SECRET` env var and startup fails if it is missing/short.
+- Public signup always creates a CUSTOMER. An ADMIN is seeded only when `ADMIN_EMAIL`/`ADMIN_PASSWORD` env vars are set.
+- Every error uses one format: `{timestamp,status,error,message,path}` (+ `fieldErrors` for validation).
+- Flyway owns the schema; JPA runs with `ddl-auto: validate`.
+
+## Known limits
+- Phase 1 only: no products, cart, orders, payments, Kafka or deployment yet (later phases).
+
+## AI assistance
+AI assistance (Muse) was used to write code, tests and docs for this project, phase by phase from the PRD in docs/PRD.md. All test and load-test results recorded here are real outputs from running the code.
