@@ -1,0 +1,13 @@
+spring:
+  application: {name: ai-assistant}
+  ai:
+    openai:
+      # Placeholder keeps startup working with no key; the LLM is only called when scalecart.ai.enabled=true.
+      api-key: "${SPRING_AI_OPENAI_API_KEY:not-configured}"
+server: {port: "${SERVER_PORT:8087}"}
+management: {endpoints: {web: {exposure: {include: health}}}}
+scalecart:
+  jwt: {secret: "${JWT_SECRET:}", expiration-ms: 86400000}
+  internal: {api-key: "${INTERNAL_API_KEY:}"}
+  product-service-url: "${PRODUCT_SERVICE_URL:http://localhost:8082}"
+  ai: {enabled: "${AI_ENABLED:false}"}

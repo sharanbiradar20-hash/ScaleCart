@@ -1,0 +1,6 @@
+spring:
+  ai: {openai: {api-key: "test-not-a-real-key"}}
+scalecart:
+  jwt: {secret: "test-only-jwt-secret-at-least-32-chars-long", expiration-ms: 86400000}
+  internal: {api-key: "test-internal-key"}
+  ai: {enabled: false}

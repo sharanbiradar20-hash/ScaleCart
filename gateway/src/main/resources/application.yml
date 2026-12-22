@@ -11,6 +11,7 @@ spring:
             - {id: inventory-service, uri: "${INVENTORY_SERVICE_URL:http://localhost:8084}", predicates: ["Path=/api/inventory/**"]}
             - {id: payment-service, uri: "${PAYMENT_SERVICE_URL:http://localhost:8085}", predicates: ["Path=/api/payments/**"]}
             - {id: notification-service, uri: "${NOTIFICATION_SERVICE_URL:http://localhost:8086}", predicates: ["Path=/api/notifications/**"]}
+            - {id: ai-assistant, uri: "${AI_ASSISTANT_URL:http://localhost:8087}", predicates: ["Path=/api/assistant/**"]}
 server: {port: "${SERVER_PORT:8080}"}
 management: {endpoints: {web: {exposure: {include: health}}}}
 scalecart:
