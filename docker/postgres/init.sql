@@ -5,4 +5,3 @@ CREATE DATABASE scalecart_order;
 CREATE DATABASE scalecart_inventory;
 CREATE DATABASE scalecart_payment;
 CREATE DATABASE scalecart_notification;
-CREATE DATABASE scalecart_ai;

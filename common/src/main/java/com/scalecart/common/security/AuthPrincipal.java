@@ -1,2 +1,3 @@
 package com.scalecart.common.security;
-public record AuthPrincipal(long userId,String email,String role){}
+
+public record AuthPrincipal(long userId, String email, String role) {}

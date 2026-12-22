@@ -4,8 +4,12 @@ spring:
   jpa: {hibernate: {ddl-auto: validate}, open-in-view: false}
   flyway: {enabled: true, locations: "classpath:db/migration/order"}
 scalecart:
-  outbox: {poll-ms: 3600000}
-  jwt: {secret: "test-only-jwt-secret-at-least-32-chars-long", expiration-ms: 86400000}
-  internal: {api-key: "test-internal-key"}
-  services: {product-url: "http://localhost:1", inventory-url: "http://localhost:1", payment-url: "http://localhost:1", notification-url: "http://localhost:1"}
-scalecart-outbox-poll-disabled: true
+  outbox:
+    poll-ms: 3600000
+  jwt:
+    secret: "test-only-jwt-secret-at-least-32-chars-long"
+    expiration-ms: 86400000
+  internal:
+    api-key: "test-internal-key"
+  services:
+    product-url: "http://localhost:1"
