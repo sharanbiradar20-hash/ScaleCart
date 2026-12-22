@@ -118,5 +118,4 @@ curl localhost:8080/api/orders -H 'Authorization: Bearer <token>'
 curl -X POST localhost:8080/api/assistant/ask -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{"question":"How much is the Widget Pro?"}'
 ```
 
-## AI assistance
-AI assistance (Muse) was used to write code, tests and docs for this project, phase by phase from the PRD in docs/PRD.md. All test and load-test results recorded here are real outputs from running the code.
+
