@@ -6,8 +6,8 @@ A fresher backend portfolio project: customers sign up, browse products, manage 
 | Phase | Work | Status |
 |---|---|---|
 | 1 | Project setup, user service, JWT | Done — [PR #1](https://github.com/sharanbiradar20-hash/ScaleCart/pull/1) |
-| 2 | Products and search | In progress |
-| 3 | Cart and orders | Pending |
+| 2 | Products and search | Done — [PR #2](https://github.com/sharanbiradar20-hash/ScaleCart/pull/2) |
+| 3 | Cart and orders | In progress |
 | 4 | Inventory and mock payment | Pending |
 | 5 | Split into services, gateway | Pending |
 | 6 | Kafka, saga, outbox, notifications | Pending |
@@ -66,7 +66,16 @@ curl -X POST localhost:8080/api/products -H 'Authorization: Bearer <admin-token>
 ```
 
 ## Known limits
-- Phases 1-2 only: no cart, orders, payments, Kafka or deployment yet (later phases).
+- Phases 1-3 only: checkout creates a PENDING order; stock reservation, payment, Kafka and deployment arrive in later phases.
+
+## Cart and orders API (Phase 3)
+All endpoints need a customer token. Prices are snapshotted into the order at checkout.
+```bash
+curl -X POST localhost:8080/api/cart/items -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{"productId":1,"quantity":2}'
+curl localhost:8080/api/cart -H 'Authorization: Bearer <token>'
+curl -X POST localhost:8080/api/orders/checkout -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{"paymentToken":"tok_success"}'
+curl localhost:8080/api/orders -H 'Authorization: Bearer <token>'
+```
 
 ## AI assistance
 AI assistance (Muse) was used to write code, tests and docs for this project, phase by phase from the PRD in docs/PRD.md. All test and load-test results recorded here are real outputs from running the code.
