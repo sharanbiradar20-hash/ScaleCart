@@ -37,4 +37,10 @@ class InventorySagaDuplicateTest {
         assertEquals(1, inventory.getStock(78L));
         assertTrue(outbox.findAll().stream().anyMatch(o -> o.getTopic().equals(Events.STOCK_REJECTED)));
     }
+    @Test void outOfOrderPaymentFailedPreventsLaterReservation() {
+        inventory.setStock(79L, 5);
+        saga.onPaymentFailed(EventJson.write(new Events.PaymentFailed("evt-fail-79", 790L, 5L, new BigDecimal("100.00"), "Mock payment failed")));
+        saga.onOrderCreated(EventJson.write(new Events.OrderCreated("evt-order-79", 790L, 5L, new BigDecimal("100.00"), "tok_success", List.of(new Events.Item(79L, 2)))));
+        assertEquals(5, inventory.getStock(79L), "stock must not be reserved for an already-failed order");
+    }
 }

@@ -13,6 +13,7 @@ public class Outbox {
         @Column(name = "aggregate_id", nullable = false) private String aggregateId;
         @Column(nullable = false, length = 8000) private String payload;
         @Column(nullable = false) private boolean sent = false;
+        @Column(name = "locked_until") private Instant lockedUntil;
         @Column(name = "created_at", nullable = false) private Instant createdAt = Instant.now();
         protected Base() {}
         protected Base(String eventId, String topic, String aggregateId, String payload) {
