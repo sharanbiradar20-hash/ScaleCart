@@ -1,4 +1,5 @@
 spring:
+  kafka: {bootstrap-servers: "${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}", consumer: {group-id: notification-service, auto-offset-reset: earliest, enable-auto-commit: false}, producer: {acks: all}}
   application: {name: notification-service}
   datasource: {url: "${DB_URL:jdbc:postgresql://localhost:5432/scalecart_notification}", username: "${DB_USERNAME:scalecart}", password: "${DB_PASSWORD:scalecart}"}
   jpa: {hibernate: {ddl-auto: validate}, open-in-view: false}
