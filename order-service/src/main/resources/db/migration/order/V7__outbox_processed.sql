@@ -1,0 +1,2 @@
+CREATE TABLE outbox_events (event_id VARCHAR(64) PRIMARY KEY, topic VARCHAR(100) NOT NULL, aggregate_id VARCHAR(64) NOT NULL, payload VARCHAR(8000) NOT NULL, sent BOOLEAN NOT NULL, created_at TIMESTAMP NOT NULL);
+CREATE TABLE processed_events (event_id VARCHAR(64) PRIMARY KEY, processed_at TIMESTAMP NOT NULL);

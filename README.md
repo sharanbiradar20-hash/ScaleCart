@@ -9,8 +9,8 @@ A fresher backend portfolio project: customers sign up, browse products, manage 
 | 2 | Products and search | Done — [PR #2](https://github.com/sharanbiradar20-hash/ScaleCart/pull/2) |
 | 3 | Cart and orders | Done — [PR #3](https://github.com/sharanbiradar20-hash/ScaleCart/pull/3) |
 | 4 | Inventory and mock payment | Done — [PR #4](https://github.com/sharanbiradar20-hash/ScaleCart/pull/4) |
-| 5 | Split into services, gateway | In progress |
-| 6 | Kafka, saga, outbox, notifications | Pending |
+| 5 | Split into services, gateway | Done — [PR #5](https://github.com/sharanbiradar20-hash/ScaleCart/pull/5) |
+| 6 | Kafka, saga, outbox, notifications | In progress |
 | 7 | Docker Compose, Ansible, load test | Pending |
 | 8 | Optional AI assistant | Pending |
 
@@ -75,7 +75,10 @@ curl -X POST localhost:8080/api/products -H 'Authorization: Bearer <admin-token>
 ```
 
 ## Known limits
-- Phases 1-5: services are split and checkout is synchronous REST orchestration; Kafka saga/outbox (Phase 6) and deployment (Phase 7) come next.
+- Phases 1-6: checkout is an asynchronous Kafka saga; deployment/load test (Phase 7) comes next. Order status after checkout is PENDING until the saga confirms or cancels it — poll GET /api/orders/{id}.
+
+## Kafka saga, outbox, notifications (Phase 6)
+Flow: `OrderCreated -> StockReserved|StockRejected -> PaymentSucceeded|PaymentFailed -> order CONFIRMED|CANCELLED`. Payment failure releases reserved stock (compensation). Every producer writes its event to a transactional outbox table in the same DB transaction as the business change; a poller publishes to Kafka, so events are not lost if a service stops in between. Every consumer records the event ID in `processed_events`, so duplicate deliveries never reserve stock or charge twice. Failed messages retry 3 times, then go to `<topic>.DLT`. Notifications are logged from order status events. Set `KAFKA_BOOTSTRAP_SERVERS` (default localhost:9092).
 
 ## Microservices (Phase 5)
 Gateway on :8080 routes to user :8081, product :8082, order :8083, inventory :8084, payment :8085, notification :8086. Each service owns its database (`scalecart_user`, `scalecart_product`, `scalecart_order`, `scalecart_inventory`, `scalecart_payment`, `scalecart_notification`) and never reads another service's tables. The gateway validates JWTs at the edge and each service validates again. Service-to-service calls use `/api/internal/**` with an `X-Internal-Key` header from `INTERNAL_API_KEY`. Run each service with `./mvnw -pl <service> spring-boot:run` (set `JWT_SECRET`, `INTERNAL_API_KEY`, and `DB_URL`/`DB_USERNAME`/`DB_PASSWORD` per service).
