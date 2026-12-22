@@ -1,8 +1,12 @@
-# ScaleCart — Scalable E-commerce Backend
+# ScaleCart
 
-A microservices-based e-commerce backend built with Java 21, Spring Boot, PostgreSQL, and Apache Kafka. Customers can sign up, browse/search products, manage a cart, place orders, and track order notifications; admins manage products and inventory. Requirements are defined in [docs/PRD.md](docs/PRD.md).
+ScaleCart is my backend portfolio project for an e-commerce platform built with **Java 21, Spring Boot, PostgreSQL, and Apache Kafka**.
 
-## Architecture
+The idea was to build something I can actually walk through in an interview: a user can sign up, browse and search products, add items to a cart, place an order, and see status updates as inventory reservation and mock payment run asynchronously behind the scenes. There's no frontend, no real payment gateway, and no email/SMS provider — those are intentionally out of scope (see [docs/PRD.md](docs/PRD.md)).
+
+## How it's put together
+
+Everything enters through the API gateway on port `8080`. Behind it, the app is split into small services, and each service owns its own PostgreSQL database (no shared tables):
 
 ```mermaid
 flowchart LR
@@ -23,100 +27,98 @@ flowchart LR
   K -.-> N
 ```
 
-### Services
+- **gateway (`8080`)** — single entry point, routes requests and checks JWTs at the edge.
+- **user-service (`8081`)** — signup, login, JWT creation, and profile lookup (`scalecart_user`).
+- **product-service (`8082`)** — public product listing/search with pagination, admin-only create/update/delete (`scalecart_product`).
+- **order-service (`8083`)** — shopping cart, checkout, and order tracking (`scalecart_order`).
+- **inventory-service (`8084`)** — stock tracking and reservation/release logic (`scalecart_inventory`).
+- **payment-service (`8085`)** — mock payment handling using test tokens `tok_success` and `tok_fail` (`scalecart_payment`).
+- **notification-service (`8086`)** — logs notifications when an order's status changes (`scalecart_notification`).
+- **ai-assistant (`8087`)** — optional Q&A endpoint that only answers from the product catalog (falls back to keyword matching if no OpenAI key is configured).
 
-| Service | Port | Responsibility | Database |
-|---|---|---|---|
-| `gateway` | `8080` | Edge routing and JWT validation | — |
-| `user-service` | `8081` | Signup, login, JWT issuance, user profiles | `scalecart_user` |
-| `product-service` | `8082` | Product CRUD (admin), paginated list & search | `scalecart_product` |
-| `order-service` | `8083` | Shopping cart, checkout, order tracking | `scalecart_order` |
-| `inventory-service` | `8084` | Stock management, atomic reservations & releases | `scalecart_inventory` |
-| `payment-service` | `8085` | Mock payment processing (`tok_success` / `tok_fail`) | `scalecart_payment` |
-| `notification-service` | `8086` | Order status change notification log | `scalecart_notification` |
-| `ai-assistant` | `8087` | Optional catalog-only shopping assistant | — |
+## What happens when you place an order
 
-Each service owns its database and never queries another service's tables directly.
+Instead of calling every service synchronously during checkout, orders move through a Kafka saga:
 
-### Order Saga Flow
+`OrderCreated → StockReserved | StockRejected → PaymentSucceeded | PaymentFailed → OrderConfirmed | OrderCancelled`
 
-```text
-OrderCreated → StockReserved | StockRejected → PaymentSucceeded | PaymentFailed → OrderConfirmed | OrderCancelled
-```
+- **Outbox pattern:** Services save the outgoing event in their own `outbox_events` table in the same database transaction as the order/stock/payment change. A background publisher sends pending events to Kafka so nothing gets lost if a service stops mid-request.
+- **Idempotency:** Consumers keep track of processed event IDs in `processed_events` so duplicate deliveries don't reserve stock or charge an order twice.
+- **Retries & DLT:** If a message keeps failing, it's retried 3 times and then moved to `<topic>.DLT` so it doesn't block the rest of the queue.
+- **Compensation:** If payment fails after stock was reserved, `inventory-service` listens for `PaymentFailed` and releases the stock back.
 
-- Producers write events into their local `outbox_events` table inside the same DB transaction as the business write, then a scheduled publisher relays pending events to Kafka.
-- Consumers record processed event IDs in `processed_events` to prevent duplicate reservations or double charges.
-- Failed messages are retried 3 times and then routed to `<topic>.DLT`.
-- Payment failure triggers stock release compensation in `inventory-service`.
+## Stack & versions
 
-## Tech Stack
+- Java 21 (Eclipse Temurin 21.0.13.1)
+- Spring Boot 4.2.1
+- Spring Cloud 2026.0.1
+- Spring AI 2.1.1
+- Maven 3.9.9 (wrapper included)
+- PostgreSQL 18 (`postgres:18-alpine`)
+- Apache Kafka 4.2.0
+- JJWT 0.12.6
+- springdoc-openapi 3.2.1
 
-| Component | Version |
-|---|---|
-| Java | 21 (Eclipse Temurin 21.0.13.1) |
-| Spring Boot | 4.2.1 |
-| Spring Cloud | 2026.0.1 |
-| Spring AI | 2.1.1 |
-| Maven | 3.9.9 (wrapper included) |
-| PostgreSQL (runtime) | 18 (`postgres:18-alpine`) |
-| Apache Kafka | 4.2.0 |
-| JJWT | 0.12.6 |
-| springdoc-openapi | 3.2.1 |
+## Running it
 
-## Getting Started
+### With Docker Compose
 
-### Run with Docker Compose
-
-Prerequisites: Docker with the Compose plugin.
+You'll need Docker with the Compose plugin:
 
 ```bash
-cp .env.example .env   # replace every placeholder secret before starting
+cp .env.example .env
+# open .env and replace the placeholder secrets before running
 docker compose up --build
+```
+
+Check that the gateway is up:
+
+```bash
 curl http://localhost:8080/actuator/health
 ```
 
-### Run tests without Docker
+### Tests (no Docker needed)
 
-Tests use in-memory H2 databases and mocked external ports:
+The unit and integration tests run against in-memory H2 databases with external calls mocked:
 
 ```bash
 ./mvnw verify
 ```
 
-### Run an individual service
+### Running a single service
 
 ```bash
 ./mvnw -pl <service> spring-boot:run
 ```
 
-Required environment variables per service: `JWT_SECRET` (at least 32 characters), `INTERNAL_API_KEY`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, and `KAFKA_BOOTSTRAP_SERVERS` (for Kafka-enabled services).
+Make sure `JWT_SECRET` (at least 32 chars), `INTERNAL_API_KEY`, `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` are set, plus `KAFKA_BOOTSTRAP_SERVERS` for the Kafka-based services (`order`, `inventory`, `payment`, `notification`).
 
-### Server Deployment (Ansible)
+### Deploying with Ansible
 
-See [ansible/README.md](ansible/README.md).
+Setup steps for deploying to an Ubuntu server are in [ansible/README.md](ansible/README.md).
 
-## API Reference
+## Trying the API
 
-All requests go through the gateway on `http://localhost:8080`.
+All calls go through `http://localhost:8080`.
 
-### Auth & Users
+**Sign up & log in**
 
 ```bash
 curl -X POST http://localhost:8080/api/auth/signup \
   -H 'Content-Type: application/json' \
-  -d '{"email":"a@example.com","password":"secret123","fullName":"Asha"}'
+  -d '{"email":"asha@example.com","password":"secret123","fullName":"Asha"}'
 
 curl -X POST http://localhost:8080/api/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"email":"a@example.com","password":"secret123"}'
+  -d '{"email":"asha@example.com","password":"secret123"}'
 
 curl http://localhost:8080/api/users/me \
   -H 'Authorization: Bearer <token>'
 ```
 
-### Products
+**Browse, search, and manage products**
 
-Browsing and search are public. Create, update, and delete require an `ADMIN` token. Pagination supports `page`, `size` (max 100), and `sort` (`priceAsc`, `priceDesc`, `name`).
+Listing and search are public (`page`, `size` up to 100, `sort` = `priceAsc`, `priceDesc`, or `name`). Creating, updating, or deleting requires an `ADMIN` account (seeded only when `ADMIN_EMAIL` and `ADMIN_PASSWORD` are set).
 
 ```bash
 curl 'http://localhost:8080/api/products?page=0&size=20'
@@ -128,7 +130,7 @@ curl -X POST http://localhost:8080/api/products \
   -d '{"name":"Blue Shoes","description":"Running shoes","price":1999.00,"category":"fashion"}'
 ```
 
-### Inventory
+**Set and check stock**
 
 ```bash
 curl -X PUT http://localhost:8080/api/inventory/1 \
@@ -140,9 +142,9 @@ curl http://localhost:8080/api/inventory/1 \
   -H 'Authorization: Bearer <token>'
 ```
 
-### Cart & Orders
+**Cart & checkout**
 
-Checkout snapshots product prices into the order and returns `PENDING` while the saga completes asynchronously. Mock payment rules: `tok_success` succeeds, `tok_fail` fails (releases stock and cancels the order), any other value returns `400`.
+Checkout snapshots prices into the order and immediately returns `PENDING` while Kafka finishes the flow. Use `tok_success` for a successful mock charge or `tok_fail` to test cancellation and stock release (anything else returns `400`).
 
 ```bash
 curl -X POST http://localhost:8080/api/cart/items \
@@ -162,7 +164,7 @@ curl http://localhost:8080/api/orders \
   -H 'Authorization: Bearer <token>'
 ```
 
-### Payments & Notifications
+**Payments & notifications**
 
 ```bash
 curl http://localhost:8080/api/payments/order/1 \
@@ -172,9 +174,9 @@ curl http://localhost:8080/api/notifications \
   -H 'Authorization: Bearer <token>'
 ```
 
-### AI Shopping Assistant (Optional)
+**Optional AI assistant**
 
-Answers questions using only product catalog data. Set `AI_ENABLED=true` and `SPRING_AI_OPENAI_API_KEY` to use OpenAI via Spring AI; otherwise, or on any LLM error, it falls back to keyword matching over the catalog or returns an unknown-answer response.
+If you set `AI_ENABLED=true` and provide a valid `SPRING_AI_OPENAI_API_KEY`, it uses OpenAI through Spring AI with a catalog-only prompt. Without a key (or if the LLM call fails), it falls back to basic keyword matching against the catalog and says it doesn't know when nothing matches.
 
 ```bash
 curl -X POST http://localhost:8080/api/assistant/ask \
@@ -183,31 +185,28 @@ curl -X POST http://localhost:8080/api/assistant/ask \
   -d '{"question":"How much is the Widget Pro?"}'
 ```
 
-## Key Design Decisions
+## Design choices worth noting
 
-- **Security:** Passwords are BCrypt-hashed. JWT (HS256) signing key comes only from `JWT_SECRET` and startup fails if missing or shorter than 32 characters. Public signup always assigns `CUSTOMER`; `ADMIN` is seeded only when `ADMIN_EMAIL` and `ADMIN_PASSWORD` are set. The gateway validates JWTs at the edge and each service validates them again.
-- **Internal calls:** Service-to-service endpoints under `/api/internal/**` require the `X-Internal-Key` header matching `INTERNAL_API_KEY`.
-- **Database migrations:** Flyway manages each service's schema while Hibernate runs with `ddl-auto: validate`.
-- **Concurrency safety:** Stock reservation uses a single conditional SQL `UPDATE` (`available_quantity >= :qty`) so concurrent orders cannot oversell.
-- **Error format:** Errors follow `{timestamp, status, error, message, path}` with optional `fieldErrors` for validation failures.
+- **No silent weak secrets:** Passwords are BCrypt-hashed. `JWT_SECRET` comes strictly from the environment and services refuse to start if it's missing or shorter than 32 characters.
+- **Public signup is always `CUSTOMER`:** You can't pass a role field to become an admin; the admin account is only seeded from `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+- **Defense in depth:** Both the gateway and each individual service validate the JWT, and internal endpoints under `/api/internal/**` require the shared `X-Internal-Key` header.
+- **Atomic stock updates:** Stock is decremented in a single conditional SQL `UPDATE` (`available_quantity >= :qty`) so two concurrent orders can't oversell the last item.
+- **Predictable errors & schemas:** Flyway owns database migrations (`ddl-auto: validate`), and API errors share the `{timestamp, status, error, message, path}` structure (with `fieldErrors` on validation failures).
 
-## Load Testing
+## Load testing
 
-See [load-test/README.md](load-test/README.md) and [docs/load-test-results.md](docs/load-test-results.md). The recorded run (20 VUs, 30 s, 287.8 req/s, p95 87.55 ms, 0% errors) measured `product-service` alone against H2 — not the full Compose stack.
+k6 scripts are in [load-test/](load-test/README.md) and the recorded output is in [docs/load-test-results.md](docs/load-test-results.md).
 
-## Known Limits
+That baseline run (20 VUs, 30 s, 287.8 req/s, p95 87.55 ms, 0% errors) only tested `product-service` directly on H2 inside a small sandbox VM — it didn't go through the gateway, PostgreSQL, or Kafka. Treat it as a rough read-path sanity check and rerun the scripts against the full Compose stack for real numbers.
 
-- Order status after checkout is `PENDING` until the saga settles; poll `GET /api/orders/{id}`.
-- Single-node PostgreSQL and Kafka in `compose.yml` are for local/portfolio use, not production HA.
-- No web/mobile UI, real payments, or real email/SMS delivery (out of scope per PRD).
-- Mock payment token travels in the `OrderCreated` event for demo purposes only; real card data must never be placed in events.
-- Load test results only reflect the `product-service` read path in a sandbox VM; rerun against the full stack for realistic numbers.
-- AI assistant reads only the first 100 catalog products and uses simple keyword matching as fallback.
+## Known limits
 
-## Project History
+- Checkout returns `PENDING`; you poll `GET /api/orders/{id}` to see it settle to `CONFIRMED` or `CANCELLED`.
+- Compose runs single-node PostgreSQL and Kafka, which is fine for local demos but not high availability.
+- The mock payment token travels inside the `OrderCreated` event just for this demo — real card data should obviously never go into events.
+- The AI assistant only loads the first 100 products and uses simple keyword matching as its fallback.
+- No frontend, real payments, or real email/SMS notifications.
 
-All 8 phases from [docs/PRD.md](docs/PRD.md) were merged via PRs #1–#8.
+---
 
-## AI Assistance
-
-AI assistance was used to write and review code, tests, and documentation for this project according to [docs/PRD.md](docs/PRD.md). Recorded test and load-test outputs reflect actual runs.
+*Built iteratively following [docs/PRD.md](docs/PRD.md) (PRs #1–#8). I used AI assistance along the way for writing and reviewing code, tests, and docs; recorded test and load-test numbers come from actual runs.*
