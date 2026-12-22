@@ -7,8 +7,8 @@ A fresher backend portfolio project: customers sign up, browse products, manage 
 |---|---|---|
 | 1 | Project setup, user service, JWT | Done — [PR #1](https://github.com/sharanbiradar20-hash/ScaleCart/pull/1) |
 | 2 | Products and search | Done — [PR #2](https://github.com/sharanbiradar20-hash/ScaleCart/pull/2) |
-| 3 | Cart and orders | In progress |
-| 4 | Inventory and mock payment | Pending |
+| 3 | Cart and orders | Done — [PR #3](https://github.com/sharanbiradar20-hash/ScaleCart/pull/3) |
+| 4 | Inventory and mock payment | In progress |
 | 5 | Split into services, gateway | Pending |
 | 6 | Kafka, saga, outbox, notifications | Pending |
 | 7 | Docker Compose, Ansible, load test | Pending |
@@ -66,7 +66,15 @@ curl -X POST localhost:8080/api/products -H 'Authorization: Bearer <admin-token>
 ```
 
 ## Known limits
-- Phases 1-3 only: checkout creates a PENDING order; stock reservation, payment, Kafka and deployment arrive in later phases.
+- Phases 1-4 only: checkout is synchronous in one application; Kafka saga, microservices split and deployment arrive in later phases.
+
+## Inventory, payment, notifications (Phase 4)
+Mock payment rule: `tok_success` succeeds, `tok_fail` fails (order CANCELLED, stock released), any other token is a 400. Stock is reserved with one atomic conditional UPDATE, so concurrent orders can never oversell. A notification row is logged on every order status change.
+```bash
+curl -X PUT localhost:8080/api/inventory/1 -H 'Authorization: Bearer <admin-token>' -H 'Content-Type: application/json' -d '{"quantity":50}'
+curl localhost:8080/api/inventory/1 -H 'Authorization: Bearer <token>'
+curl localhost:8080/api/notifications -H 'Authorization: Bearer <token>'
+```
 
 ## Cart and orders API (Phase 3)
 All endpoints need a customer token. Prices are snapshotted into the order at checkout.

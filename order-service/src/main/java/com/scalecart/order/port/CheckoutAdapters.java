@@ -1,0 +1,5 @@
+package com.scalecart.order.port;
+import com.scalecart.inventory.service.InventoryService; import com.scalecart.notification.service.NotificationService; import com.scalecart.payment.service.PaymentService; import org.springframework.stereotype.Component; import java.math.BigDecimal;
+@Component class InventoryAdapter implements CheckoutPorts.InventoryPort{private final InventoryService s;InventoryAdapter(InventoryService s){this.s=s;}public boolean reserve(Long o,Long p,int q){return s.reserve(o,p,q);}public void release(Long o,Long p){s.release(o,p);}}
+@Component class PaymentAdapter implements CheckoutPorts.PaymentPort{private final PaymentService s;PaymentAdapter(PaymentService s){this.s=s;}public String charge(Long o,BigDecimal a,String t){return s.charge(o,a,t).getStatus();}}
+@Component class NotificationAdapter implements CheckoutPorts.NotificationPort{private final NotificationService s;NotificationAdapter(NotificationService s){this.s=s;}public void notifyUser(Long u,Long o,String t,String m){s.notifyUser(u,o,t,m);}}
