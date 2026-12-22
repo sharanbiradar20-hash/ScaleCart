@@ -38,7 +38,12 @@ public class ProductService {
         return PageResponse.of(repo.search(q.trim(), pageable(page, size, sort)).map(ProductService::toResponse));
     }
     public ProductResponse get(Long id) {
-        return toResponse(find(id));
+        return get(id, false);
+    }
+    public ProductResponse get(Long id, boolean includeInactive) {
+        Product p = find(id);
+        if (!includeInactive && !p.isActive()) throw ApiException.notFound("Product not found: " + id);
+        return toResponse(p);
     }
     public Product find(Long id) {
         return repo.findById(id).orElseThrow(() -> ApiException.notFound("Product not found: " + id));

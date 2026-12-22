@@ -41,4 +41,14 @@ class AssistantServiceTest {
         var svc = new AssistantService(() -> {throw new RuntimeException("product-service down");}, provider(null), false);
         assertTrue(svc.ask("widgets?").answer().contains("don't know"));
     }
+    @Test void stopWordsAndNullDescriptionDoNotCauseBadMatches() {
+        var catalog = List.of(
+            new CatalogClient.Product(1, "Widget Pro", null, new BigDecimal("19.99"), "widgets")
+        );
+        var svc = new AssistantService(() -> catalog, provider(null), false);
+        assertTrue(svc.ask("Is there a pro plan available?").answer().contains("don't know"));
+        var answer = svc.ask("Tell me about widget");
+        assertTrue(answer.answer().contains("Widget Pro"));
+        assertFalse(answer.answer().contains("null"));
+    }
 }
