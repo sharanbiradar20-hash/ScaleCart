@@ -8,5 +8,5 @@ import jakarta.persistence.*; import java.math.BigDecimal; import java.time.Inst
  @Column(name="created_at",nullable=false) private Instant createdAt=Instant.now();
  @OneToMany(mappedBy="order",cascade=CascadeType.ALL,orphanRemoval=true) private List<OrderItem> items=new ArrayList<>();
  protected Order(){} public Order(Long userId,BigDecimal totalAmount){this.userId=userId;this.totalAmount=totalAmount;this.status=OrderStatus.PENDING;}
- public Long getId(){return id;} public Long getUserId(){return userId;} public OrderStatus getStatus(){return status;} public void setStatus(OrderStatus s){this.status=s;} public void setTotalAmount(BigDecimal v){this.totalAmount=v;} public BigDecimal getTotalAmount(){return totalAmount;} public Instant getCreatedAt(){return createdAt;} public List<OrderItem> getItems(){return items;}
+ public void setId(Long id){this.id=id;} public Long getId(){return id;} public Long getUserId(){return userId;} public OrderStatus getStatus(){return status;} public void setStatus(OrderStatus s){this.status=s;} public void setTotalAmount(BigDecimal v){this.totalAmount=v;} public BigDecimal getTotalAmount(){return totalAmount;} public Instant getCreatedAt(){return createdAt;} public List<OrderItem> getItems(){return items;}
 }
