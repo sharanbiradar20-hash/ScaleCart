@@ -11,8 +11,8 @@ A fresher backend portfolio project: customers sign up, browse products, manage 
 | 4 | Inventory and mock payment | Done — [PR #4](https://github.com/sharanbiradar20-hash/ScaleCart/pull/4) |
 | 5 | Split into services, gateway | Done — [PR #5](https://github.com/sharanbiradar20-hash/ScaleCart/pull/5) |
 | 6 | Kafka, saga, outbox, notifications | Done — [PR #6](https://github.com/sharanbiradar20-hash/ScaleCart/pull/6) |
-| 7 | Docker Compose, Ansible, load test | Pending |
-| 8 | Optional AI assistant | Pending |
+| 7 | Docker Compose, Ansible, load test | Done — [PR #7](https://github.com/sharanbiradar20-hash/ScaleCart/pull/7) |
+| 8 | Optional AI assistant | In progress |
 
 ## Versions (verified 22 Dec 2026 from start.spring.io)
 | Component | Version |
@@ -27,15 +27,6 @@ A fresher backend portfolio project: customers sign up, browse products, manage 
 | JJWT | 0.12.6 |
 | springdoc-openapi | 3.2.1 |
 
-## Run (Phase 1)
-Prerequisites: JDK 21, PostgreSQL 18 (or use the test profile for tests only).
-```bash
-export JWT_SECRET='change-me-at-least-32-characters-long'
-export DB_URL='jdbc:postgresql://localhost:5432/scalecart'
-export DB_USERNAME='scalecart' DB_PASSWORD='scalecart'
-./mvnw -pl app -am spring-boot:run
-```
-Tests (H2, no external services needed): `./mvnw verify`
 
 ## API examples
 ```bash
@@ -54,10 +45,14 @@ flowchart LR
   GW --> I[inventory-service :8084] --> IDB[(scalecart_inventory)]
   GW --> PAY[payment-service :8085] --> PAYDB[(scalecart_payment)]
   GW --> N[notification-service :8086] --> NDB[(scalecart_notification)]
-  O -->|REST internal| I
-  O -->|REST internal| PAY
-  O -->|REST internal| N
+  GW --> AI[ai-assistant :8087]
+  AI -->|REST catalog| P
   O -->|REST| P
+  O -.->|OrderCreated / outbox| K{{Kafka}}
+  K -.-> I
+  K -.-> PAY
+  K -.-> O
+  K -.-> N
 ```
 
 ## Design decisions (Phase 1)
@@ -77,6 +72,9 @@ curl -X POST localhost:8080/api/products -H 'Authorization: Bearer <admin-token>
 ## Known limits
 - Order status after checkout is PENDING until the saga confirms or cancels it — poll GET /api/orders/{id}.
 - Single-node Kafka and PostgreSQL in Compose are for local/portfolio use, not production HA. No real payments, email/SMS, or UI (per PRD scope).
+- Mock payment token travels in the OrderCreated event for this portfolio mock only; real card data must never be put in events.
+- The load-test numbers are a product-service read-path baseline from a small sandbox VM, not full-stack capacity (see docs/load-test-results.md for exact scope).
+- AI assistant answers are limited to the first 100 catalog products and keyword fallback is simple matching, not semantic search.
 
 ## Run everything with Docker Compose (Phase 7)
 Prerequisites: Docker with the Compose plugin.
@@ -112,6 +110,12 @@ curl -X POST localhost:8080/api/cart/items -H 'Authorization: Bearer <token>' -H
 curl localhost:8080/api/cart -H 'Authorization: Bearer <token>'
 curl -X POST localhost:8080/api/orders/checkout -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{"paymentToken":"tok_success"}'
 curl localhost:8080/api/orders -H 'Authorization: Bearer <token>'
+```
+
+## AI shopping assistant (Phase 8, optional)
+`POST /api/assistant/ask {"question":"..."}` (authenticated) answers only from the product catalog. With `AI_ENABLED=true` and a real `SPRING_AI_OPENAI_API_KEY` it uses Spring AI (OpenAI) with a catalog-only system prompt; with no key, on any LLM error, or for questions the catalog cannot answer, it falls back to keyword matching over the catalog or replies that it doesn't know. It never invents products or prices.
+```bash
+curl -X POST localhost:8080/api/assistant/ask -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{"question":"How much is the Widget Pro?"}'
 ```
 
 ## AI assistance
