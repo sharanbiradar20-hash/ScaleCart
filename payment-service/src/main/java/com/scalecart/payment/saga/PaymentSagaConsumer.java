@@ -24,7 +24,7 @@ public class PaymentSagaConsumer {
         var e = EventJson.read(json, Events.StockReserved.class);
         if (processed.existsById(e.eventId())) return;
         processed.save(new ProcessedEvent(e.eventId()));
-        Payment p = payments.charge(e.orderId(), e.totalAmount(), e.paymentToken());
+        Payment p = payments.charge(e.orderId(), e.userId(), e.totalAmount(), e.paymentToken());
         String id = Outbox.newEventId();
         if ("SUCCEEDED".equals(p.getStatus())) outbox.save(new OutboxEvent(id, Events.PAYMENT_SUCCEEDED, String.valueOf(e.orderId()), EventJson.write(new Events.PaymentSucceeded(id, e.orderId(), e.userId(), e.totalAmount()))));
         else outbox.save(new OutboxEvent(id, Events.PAYMENT_FAILED, String.valueOf(e.orderId()), EventJson.write(new Events.PaymentFailed(id, e.orderId(), e.userId(), e.totalAmount(), "Mock payment failed"))));
