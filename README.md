@@ -8,8 +8,8 @@ A fresher backend portfolio project: customers sign up, browse products, manage 
 | 1 | Project setup, user service, JWT | Done — [PR #1](https://github.com/sharanbiradar20-hash/ScaleCart/pull/1) |
 | 2 | Products and search | Done — [PR #2](https://github.com/sharanbiradar20-hash/ScaleCart/pull/2) |
 | 3 | Cart and orders | Done — [PR #3](https://github.com/sharanbiradar20-hash/ScaleCart/pull/3) |
-| 4 | Inventory and mock payment | In progress |
-| 5 | Split into services, gateway | Pending |
+| 4 | Inventory and mock payment | Done — [PR #4](https://github.com/sharanbiradar20-hash/ScaleCart/pull/4) |
+| 5 | Split into services, gateway | In progress |
 | 6 | Kafka, saga, outbox, notifications | Pending |
 | 7 | Docker Compose, Ansible, load test | Pending |
 | 8 | Optional AI assistant | Pending |
@@ -47,8 +47,17 @@ curl localhost:8080/api/users/me -H 'Authorization: Bearer <token>'
 ## Architecture
 ```mermaid
 flowchart LR
-  Client --> App[ScaleCart app - Phases 1-4 modular monolith]
-  App --> PG[(PostgreSQL)]
+  Client --> GW[Gateway :8080]
+  GW --> U[user-service :8081] --> UDB[(scalecart_user)]
+  GW --> P[product-service :8082] --> PDB[(scalecart_product)]
+  GW --> O[order-service :8083] --> ODB[(scalecart_order)]
+  GW --> I[inventory-service :8084] --> IDB[(scalecart_inventory)]
+  GW --> PAY[payment-service :8085] --> PAYDB[(scalecart_payment)]
+  GW --> N[notification-service :8086] --> NDB[(scalecart_notification)]
+  O -->|REST internal| I
+  O -->|REST internal| PAY
+  O -->|REST internal| N
+  O -->|REST| P
 ```
 
 ## Design decisions (Phase 1)
@@ -66,7 +75,10 @@ curl -X POST localhost:8080/api/products -H 'Authorization: Bearer <admin-token>
 ```
 
 ## Known limits
-- Phases 1-4 only: checkout is synchronous in one application; Kafka saga, microservices split and deployment arrive in later phases.
+- Phases 1-5: services are split and checkout is synchronous REST orchestration; Kafka saga/outbox (Phase 6) and deployment (Phase 7) come next.
+
+## Microservices (Phase 5)
+Gateway on :8080 routes to user :8081, product :8082, order :8083, inventory :8084, payment :8085, notification :8086. Each service owns its database (`scalecart_user`, `scalecart_product`, `scalecart_order`, `scalecart_inventory`, `scalecart_payment`, `scalecart_notification`) and never reads another service's tables. The gateway validates JWTs at the edge and each service validates again. Service-to-service calls use `/api/internal/**` with an `X-Internal-Key` header from `INTERNAL_API_KEY`. Run each service with `./mvnw -pl <service> spring-boot:run` (set `JWT_SECRET`, `INTERNAL_API_KEY`, and `DB_URL`/`DB_USERNAME`/`DB_PASSWORD` per service).
 
 ## Inventory, payment, notifications (Phase 4)
 Mock payment rule: `tok_success` succeeds, `tok_fail` fails (order CANCELLED, stock released), any other token is a 400. Stock is reserved with one atomic conditional UPDATE, so concurrent orders can never oversell. A notification row is logged on every order status change.
