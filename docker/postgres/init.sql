@@ -1,5 +1,5 @@
 -- One database per service: no service ever reads another service's tables.
-CREATE DATABASE scalecart_user;
+-- scalecart_user is created automatically by POSTGRES_DB in compose.yml.
 CREATE DATABASE scalecart_product;
 CREATE DATABASE scalecart_order;
 CREATE DATABASE scalecart_inventory;

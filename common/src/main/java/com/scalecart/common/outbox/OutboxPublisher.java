@@ -3,6 +3,7 @@ package com.scalecart.common.outbox;
 import jakarta.persistence.*;
 import org.slf4j.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -12,6 +13,7 @@ import java.util.List;
 
 @Component
 @ConditionalOnBean(KafkaTemplate.class)
+@ConditionalOnProperty(name = "scalecart.outbox.enabled", havingValue = "true")
 public class OutboxPublisher {
     private static final Logger log = LoggerFactory.getLogger(OutboxPublisher.class);
     private final KafkaTemplate<String, String> kafka;
