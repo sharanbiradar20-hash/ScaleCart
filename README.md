@@ -18,7 +18,7 @@ A fresher backend portfolio project: customers sign up, browse products, manage 
 | Component | Version |
 |---|---|
 | Java | 21 (Eclipse Temurin 21.0.13.1) |
-| Spring Boot | 4.2.1.RELEASE |
+| Spring Boot | 4.2.1 |
 | Spring Cloud | 2026.0.1 |
 | Spring AI | 2.1.1 (Phase 8) |
 | Maven | 3.9.9 (wrapper included) |
