@@ -1,6 +1,9 @@
 # Copy to group_vars/all.yml and encrypt secrets with: ansible-vault encrypt group_vars/all.yml
-# Then run: ansible-playbook -i inventory.example playbook.yml --ask-vault-pass
+# Then run: ansible-playbook -i inventory playbook.yml --ask-vault-pass
 jwt_secret: "change-me-to-a-long-random-secret-at-least-32-chars"
 internal_api_key: "change-me-internal-key"
 db_password: "change-me-db-password"
 admin_password: "change-me-admin-password"
+# Optional AI assistant settings:
+ai_enabled: false
+spring_ai_openai_api_key: ""
