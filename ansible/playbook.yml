@@ -1,0 +1,61 @@
+---
+# Deploy ScaleCart on a fresh Ubuntu host: install Docker, copy the project, write .env from vault vars, start the stack.
+# Secrets: put jwt_secret, internal_api_key, db_password, admin_password in an Ansible Vault file (see README in this folder).
+- name: Deploy ScaleCart
+  hosts: scalecart
+  become: true
+  vars:
+    scalecart_dir: /opt/scalecart
+    db_username: scalecart
+    admin_email: admin@scalecart.local
+  tasks:
+    - name: Install prerequisites
+      ansible.builtin.apt:
+        name: [ca-certificates, curl, gnupg]
+        state: present
+        update_cache: true
+    - name: Add Docker apt key
+      ansible.builtin.shell: |
+        install -m 0755 -d /etc/apt/keyrings
+        curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+        chmod a+r /etc/apt/keyrings/docker.asc
+      args: {creates: /etc/apt/keyrings/docker.asc}
+    - name: Add Docker repository
+      ansible.builtin.shell: |
+        echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" > /etc/apt/sources.list.d/docker.list
+      args: {creates: /etc/apt/sources.list.d/docker.list}
+    - name: Install Docker Engine and Compose plugin
+      ansible.builtin.apt:
+        name: [docker-ce, docker-ce-cli, containerd.io, docker-compose-plugin]
+        state: present
+        update_cache: true
+    - name: Ensure Docker is running
+      ansible.builtin.service: {name: docker, state: started, enabled: true}
+    - name: Copy project
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../"
+        dest: "{{ scalecart_dir }}/"
+        mode: preserve
+    - name: Write .env from vault variables (never committed)
+      ansible.builtin.copy:
+        dest: "{{ scalecart_dir }}/.env"
+        mode: "0600"
+        content: |
+          JWT_SECRET={{ jwt_secret }}
+          INTERNAL_API_KEY={{ internal_api_key }}
+          DB_USERNAME={{ db_username }}
+          DB_PASSWORD={{ db_password }}
+          ADMIN_EMAIL={{ admin_email }}
+          ADMIN_PASSWORD={{ admin_password }}
+      no_log: true
+    - name: Build and start the stack
+      ansible.builtin.command: docker compose up -d --build
+      args: {chdir: "{{ scalecart_dir }}"}
+    - name: Wait for gateway health
+      ansible.builtin.uri:
+        url: http://localhost:8080/actuator/health
+        status_code: 200
+      register: health
+      retries: 30
+      delay: 10
+      until: health.status == 200

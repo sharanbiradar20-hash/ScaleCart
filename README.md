@@ -10,7 +10,7 @@ A fresher backend portfolio project: customers sign up, browse products, manage 
 | 3 | Cart and orders | Done — [PR #3](https://github.com/sharanbiradar20-hash/ScaleCart/pull/3) |
 | 4 | Inventory and mock payment | Done — [PR #4](https://github.com/sharanbiradar20-hash/ScaleCart/pull/4) |
 | 5 | Split into services, gateway | Done — [PR #5](https://github.com/sharanbiradar20-hash/ScaleCart/pull/5) |
-| 6 | Kafka, saga, outbox, notifications | In progress |
+| 6 | Kafka, saga, outbox, notifications | Done — [PR #6](https://github.com/sharanbiradar20-hash/ScaleCart/pull/6) |
 | 7 | Docker Compose, Ansible, load test | Pending |
 | 8 | Optional AI assistant | Pending |
 
@@ -75,7 +75,21 @@ curl -X POST localhost:8080/api/products -H 'Authorization: Bearer <admin-token>
 ```
 
 ## Known limits
-- Phases 1-6: checkout is an asynchronous Kafka saga; deployment/load test (Phase 7) comes next. Order status after checkout is PENDING until the saga confirms or cancels it — poll GET /api/orders/{id}.
+- Order status after checkout is PENDING until the saga confirms or cancels it — poll GET /api/orders/{id}.
+- Single-node Kafka and PostgreSQL in Compose are for local/portfolio use, not production HA. No real payments, email/SMS, or UI (per PRD scope).
+
+## Run everything with Docker Compose (Phase 7)
+Prerequisites: Docker with the Compose plugin.
+```bash
+cp .env.example .env   # edit every secret in .env
+docker compose up --build
+curl localhost:8080/actuator/health
+# sign up, log in as admin (ADMIN_EMAIL/ADMIN_PASSWORD from .env), create a product + stock, then shop:
+curl -X POST localhost:8080/api/auth/signup -H 'Content-Type: application/json' -d '{"email":"a@example.com","password":"secret123","fullName":"Asha"}'
+curl 'localhost:8080/api/products?page=0&size=20'
+```
+Tests without Docker: `./mvnw verify` (H2 + mocked ports; no Kafka/PostgreSQL needed).
+Deployment to a server: see `ansible/README.md`. Load tests: see `load-test/README.md`; actual measured run (20 VUs, 30 s, 287.8 req/s, p95 87.55 ms, 0% errors, product-service read path — scope stated honestly) in `docs/load-test-results.md`.
 
 ## Kafka saga, outbox, notifications (Phase 6)
 Flow: `OrderCreated -> StockReserved|StockRejected -> PaymentSucceeded|PaymentFailed -> order CONFIRMED|CANCELLED`. Payment failure releases reserved stock (compensation). Every producer writes its event to a transactional outbox table in the same DB transaction as the business change; a poller publishes to Kafka, so events are not lost if a service stops in between. Every consumer records the event ID in `processed_events`, so duplicate deliveries never reserve stock or charge twice. Failed messages retry 3 times, then go to `<topic>.DLT`. Notifications are logged from order status events. Set `KAFKA_BOOTSTRAP_SERVERS` (default localhost:9092).
