@@ -12,7 +12,7 @@ A fresher backend portfolio project: customers sign up, browse products, manage 
 | 5 | Split into services, gateway | Done — [PR #5](https://github.com/sharanbiradar20-hash/ScaleCart/pull/5) |
 | 6 | Kafka, saga, outbox, notifications | Done — [PR #6](https://github.com/sharanbiradar20-hash/ScaleCart/pull/6) |
 | 7 | Docker Compose, Ansible, load test | Done — [PR #7](https://github.com/sharanbiradar20-hash/ScaleCart/pull/7) |
-| 8 | Optional AI assistant | In progress |
+| 8 | Optional AI assistant | Done — [PR #8](https://github.com/sharanbiradar20-hash/ScaleCart/pull/8) |
 
 ## Versions (verified 22 Dec 2026 from start.spring.io)
 | Component | Version |
