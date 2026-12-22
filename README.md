@@ -5,8 +5,8 @@ A fresher backend portfolio project: customers sign up, browse products, manage 
 ## Phase status
 | Phase | Work | Status |
 |---|---|---|
-| 1 | Project setup, user service, JWT | In progress |
-| 2 | Products and search | Pending |
+| 1 | Project setup, user service, JWT | Done — [PR #1](https://github.com/sharanbiradar20-hash/ScaleCart/pull/1) |
+| 2 | Products and search | In progress |
 | 3 | Cart and orders | Pending |
 | 4 | Inventory and mock payment | Pending |
 | 5 | Split into services, gateway | Pending |
@@ -57,8 +57,16 @@ flowchart LR
 - Every error uses one format: `{timestamp,status,error,message,path}` (+ `fieldErrors` for validation).
 - Flyway owns the schema; JPA runs with `ddl-auto: validate`.
 
+## Products API (Phase 2)
+Browsing and search are public; create/update/delete need an ADMIN token. List and search are paginated (`page`, `size` max 100, `sort`=priceAsc|priceDesc|name).
+```bash
+curl 'localhost:8080/api/products?page=0&size=20'
+curl 'localhost:8080/api/products/search?q=shoes&page=0&size=20'
+curl -X POST localhost:8080/api/products -H 'Authorization: Bearer <admin-token>' -H 'Content-Type: application/json' -d '{"name":"Blue Shoes","description":"Running shoes","price":1999.00,"category":"fashion"}'
+```
+
 ## Known limits
-- Phase 1 only: no products, cart, orders, payments, Kafka or deployment yet (later phases).
+- Phases 1-2 only: no cart, orders, payments, Kafka or deployment yet (later phases).
 
 ## AI assistance
 AI assistance (Muse) was used to write code, tests and docs for this project, phase by phase from the PRD in docs/PRD.md. All test and load-test results recorded here are real outputs from running the code.
