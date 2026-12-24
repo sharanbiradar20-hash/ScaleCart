@@ -2,7 +2,6 @@ package com.scalecart.common.outbox;
 
 import jakarta.persistence.*;
 import org.slf4j.*;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -19,7 +18,6 @@ import java.util.List;
 // Claims rows with FOR UPDATE SKIP LOCKED + a short lease so multiple replicas never double-publish,
 // and performs Kafka I/O outside any DB transaction so connections aren't held open on network calls.
 @Component
-@ConditionalOnBean(KafkaTemplate.class)
 @ConditionalOnProperty(name = "scalecart.outbox.enabled", havingValue = "true")
 public class OutboxPublisher {
     private static final Logger log = LoggerFactory.getLogger(OutboxPublisher.class);
