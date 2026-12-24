@@ -197,7 +197,9 @@ curl -X POST http://localhost:8080/api/assistant/ask \
 
 k6 scripts are in [load-test/](load-test/README.md) and the recorded output is in [docs/load-test-results.md](docs/load-test-results.md).
 
-That baseline run (20 VUs, 30 s, 287.8 req/s, p95 87.55 ms, 0% errors) only tested `product-service` directly on H2 inside a small sandbox VM — it didn't go through the gateway, PostgreSQL, or Kafka. Treat it as a rough read-path sanity check and rerun the scripts against the full Compose stack for real numbers.
+Running against the full Docker Compose stack (gateway + PostgreSQL 18 + Kafka 4.2):
+- **Product read path (`products.js`, 20 VUs, 30 s):** 10,092 requests (334.96 req/s), p95 21.45 ms, 0.00% errors.
+- **Cart & checkout write path (`checkout.js`, 5 VUs, 30 s):** 553 checkouts (36.41 req/s), p95 54.78 ms, 0.00% errors.
 
 ## Known limits
 
