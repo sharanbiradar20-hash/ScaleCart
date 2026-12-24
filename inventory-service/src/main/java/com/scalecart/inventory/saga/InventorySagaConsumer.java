@@ -2,6 +2,7 @@ package com.scalecart.inventory.saga;
 
 import com.scalecart.common.event.*;
 import com.scalecart.common.outbox.Outbox;
+import com.scalecart.common.outbox.ProcessedEventClaimer;
 import com.scalecart.inventory.domain.*;
 import com.scalecart.inventory.repository.*;
 import com.scalecart.inventory.service.InventoryService;
@@ -15,18 +16,18 @@ import java.util.*;
 public class InventorySagaConsumer {
     private final InventoryService inventory;
     private final OutboxRepository outbox;
-    private final ProcessedEventRepository processed;
+    private final ProcessedEventClaimer claimer;
     private final CancelledOrderRepository cancelledOrders;
 
     public InventorySagaConsumer(
         InventoryService inventory,
         OutboxRepository outbox,
-        ProcessedEventRepository processed,
+        ProcessedEventClaimer claimer,
         CancelledOrderRepository cancelledOrders
     ) {
         this.inventory = inventory;
         this.outbox = outbox;
-        this.processed = processed;
+        this.claimer = claimer;
         this.cancelledOrders = cancelledOrders;
     }
 
@@ -34,7 +35,7 @@ public class InventorySagaConsumer {
     @Transactional
     public void onOrderCreated(String json) {
         var e = EventJson.read(json, Events.OrderCreated.class);
-        if (!processed.claim(e.eventId())) {
+        if (!claimer.claimEvent(e.eventId())) {
             return;
         }
         // If PaymentFailed arrived out of order before OrderCreated, do not reserve stock that would leak.
@@ -74,10 +75,10 @@ public class InventorySagaConsumer {
     @Transactional
     public void onPaymentFailed(String json) {
         var e = EventJson.read(json, Events.PaymentFailed.class);
-        if (!processed.claim(e.eventId())) {
+        if (!claimer.claimEvent(e.eventId())) {
             return;
         }
-        cancelledOrders.markCancelled(e.orderId());
+        claimer.markCancelledOrder(e.orderId());
         inventory.releaseOrder(e.orderId());
     }
 }

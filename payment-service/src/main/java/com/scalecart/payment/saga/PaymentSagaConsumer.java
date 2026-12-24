@@ -2,6 +2,7 @@ package com.scalecart.payment.saga;
 
 import com.scalecart.common.event.*;
 import com.scalecart.common.outbox.Outbox;
+import com.scalecart.common.outbox.ProcessedEventClaimer;
 import com.scalecart.payment.domain.*;
 import com.scalecart.payment.repository.*;
 import com.scalecart.payment.service.PaymentService;
@@ -14,19 +15,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class PaymentSagaConsumer {
     private final PaymentService payments;
     private final OutboxRepository outbox;
-    private final ProcessedEventRepository processed;
+    private final ProcessedEventClaimer claimer;
 
-    public PaymentSagaConsumer(PaymentService payments, OutboxRepository outbox, ProcessedEventRepository processed) {
+    public PaymentSagaConsumer(PaymentService payments, OutboxRepository outbox, ProcessedEventClaimer claimer) {
         this.payments = payments;
         this.outbox = outbox;
-        this.processed = processed;
+        this.claimer = claimer;
     }
 
     @KafkaListener(topics = Events.STOCK_RESERVED)
     @Transactional
     public void onStockReserved(String json) {
         var e = EventJson.read(json, Events.StockReserved.class);
-        if (!processed.claim(e.eventId())) {
+        if (!claimer.claimEvent(e.eventId())) {
             return;
         }
         Payment p = payments.charge(e.orderId(), e.userId(), e.totalAmount(), e.paymentToken());

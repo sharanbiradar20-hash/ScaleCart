@@ -1,7 +1,7 @@
 package com.scalecart.notification.saga;
 
 import com.scalecart.common.event.*;
-import com.scalecart.notification.repository.ProcessedEventRepository;
+import com.scalecart.common.outbox.ProcessedEventClaimer;
 import com.scalecart.notification.service.NotificationService;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
@@ -11,18 +11,18 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class NotificationSagaConsumer {
     private final NotificationService notifications;
-    private final ProcessedEventRepository processed;
+    private final ProcessedEventClaimer claimer;
 
-    public NotificationSagaConsumer(NotificationService notifications, ProcessedEventRepository processed) {
+    public NotificationSagaConsumer(NotificationService notifications, ProcessedEventClaimer claimer) {
         this.notifications = notifications;
-        this.processed = processed;
+        this.claimer = claimer;
     }
 
     @KafkaListener(topics = Events.ORDER_CREATED)
     @Transactional
     public void onCreated(String json) {
         var e = EventJson.read(json, Events.OrderCreated.class);
-        if (!processed.claim(e.eventId())) {
+        if (!claimer.claimEvent(e.eventId())) {
             return;
         }
         notifications.notifyUser(e.userId(), e.orderId(), "ORDER_CREATED", "Order " + e.orderId() + " created and pending payment");
@@ -32,7 +32,7 @@ public class NotificationSagaConsumer {
     @Transactional
     public void onConfirmed(String json) {
         var e = EventJson.read(json, Events.OrderConfirmed.class);
-        if (!processed.claim(e.eventId())) {
+        if (!claimer.claimEvent(e.eventId())) {
             return;
         }
         notifications.notifyUser(e.userId(), e.orderId(), "ORDER_CONFIRMED", "Order " + e.orderId() + " confirmed");
@@ -42,7 +42,7 @@ public class NotificationSagaConsumer {
     @Transactional
     public void onCancelled(String json) {
         var e = EventJson.read(json, Events.OrderCancelled.class);
-        if (!processed.claim(e.eventId())) {
+        if (!claimer.claimEvent(e.eventId())) {
             return;
         }
         notifications.notifyUser(e.userId(), e.orderId(), "ORDER_CANCELLED", "Order " + e.orderId() + " cancelled: " + e.reason());
